@@ -1,10 +1,10 @@
 # Financial Fraud Detection
 
-Detecting fraudulent transactions in the PaySim synthetic dataset with Random Forest and XGBoost, with a focus on how class-imbalance handling behaves at different data scales.
+Detecting fraudulent transactions in the PaySim synthetic dataset with Random Forest and XGBoost, with a focus on how class-imbalance handling behaves at different data scales. Includes a Streamlit demo that scores transactions through the same pipeline used in production-style systems: transactions flow in, get validated, scored, and decided by a threshold.
 
 ## Dataset
 
-- **Source:** PaySim (Synthetic Financial Datasets for Fraud Detection), available on [Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1). The dataset is not included in this repository.
+- **Source:** PaySim (Synthetic Financial Datasets for Fraud Detection), available on [Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1). The full dataset is not included in this repository.
 - **Size:** 6,362,620 transactions, of which 8,213 are fraudulent (0.129%).
 - **Columns used as features:** `step`, `type`, `amount`, `oldbalanceOrg`, `newbalanceOrig`, `oldbalanceDest`, `newbalanceDest`. The target is `isFraud`.
 - PaySim has no geographic coordinates, so no distance-based features are used. Time is represented by `step` (hours) and service type by `type`.
@@ -38,16 +38,45 @@ A separate experiment on a smaller data extract tested SMOTE with full balancing
 - **`class_weight` did not help Random Forest at either scale** (F1 0.8705 vs 0.8713 on full data).
 - Random Forest improved substantially with more real data (F1 0.6190 on the extract, 0.8713 on the full set), which underlines that results measured on a few dozen fraud cases are unstable.
 
+## Demo app
+
+`app.py` is a Streamlit demo of the trained XGBoost model. A transaction flows through the same steps a real fraud-scoring pipeline uses:
+
+1. **Transaction source:** draw a random transaction from the test set, upload a CSV batch, or enter one manually.
+2. **Schema validation:** the transaction must contain the 7 required features with valid values. Incomplete transactions are routed to "needs manual review" instead of being scored, because in fraud detection abnormal missing data is itself a risk signal.
+3. **Preprocessing:** the saved preprocessor (`fraud_preprocess.pkl`) transforms the transaction. It is never refitted at inference time.
+4. **Scoring:** the saved XGBoost model (`fraud_xgboost_full.pkl`) returns a fraud probability.
+5. **Threshold decision:** probability at or above the threshold (default 0.5, adjustable in the sidebar) flags the transaction. Lowering the threshold catches more fraud at the cost of more false alarms.
+6. **Label check:** for transactions drawn from the test set, the true label is revealed after scoring (correct catch, missed fraud, or false alarm).
+7. **Session log:** every scored transaction is logged, with running counts of correct catches, misses and false alarms.
+
+`sample_test.csv` is a 2,500-row sample drawn from the test set by `split_test.py`. It is deliberately enriched with fraud cases (500 of 2,500) so the demo regularly shows positive cases; the real fraud rate is 0.13%.
+
+### Run the demo
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Repository contents
+
+| File | Description |
+|---|---|
+| `Fraud_Detection.ipynb` | Training notebook: cleaning, split, preprocessing, 4 model configurations, comparison |
+| `app.py` | Streamlit demo app (pipeline above) |
+| `fraud_preprocess.pkl` | Fitted preprocessor (scaler + encoder), saved from the training run |
+| `fraud_xgboost_full.pkl` | Trained XGBoost model, full dataset |
+| `sample_test.csv` | 2,500-row demo sample from the test set, with labels |
+| `split_test.py` | Script that rebuilds the test split and exports `sample_test.csv` |
+| `requirements.txt` | Python dependencies |
+
 ## Tech stack
 
-- Python, pandas, scikit-learn, XGBoost
+- Python, pandas, scikit-learn, XGBoost, Streamlit
 - Trained on Google Colab
-
-## How to run
-
-1. Download the PaySim dataset from Kaggle and place the CSV where the notebook expects it (a Google Drive path by default).
-2. Open `Financial_Detection_clean.ipynb` in Google Colab.
-3. Run the cells in order: data loading and cleaning, train/test split, preprocessing, model training, comparison table.
 
 ## Limitations
 
