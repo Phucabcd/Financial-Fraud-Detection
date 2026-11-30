@@ -31,6 +31,7 @@ FEATURES = [
     "oldbalanceDest",
     "newbalanceDest",
 ]
+MONEY = ["amount", "oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]
 NUMERIC = [c for c in FEATURES if c != "type"]
 TYPES = ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"]
 
@@ -91,6 +92,17 @@ def validate(df: pd.DataFrame):
         problems.append("Cột type trống")
     return len(problems) == 0, problems
 
+# def balance_check(df: pd.DataFrame):
+#     """Buoc 2b: kiem tra so du hai phia.
+#     Tra ve (lech phia gui, lech phia nhan).
+#     Lech = so du thuc te - so du le ra phai co. Bang 0 nghia la khop.
+#     Phia gui le ra:  newbalanceOrig  = oldbalanceOrg - amount
+#     Phia nhan le ra: newbalanceDest  = oldbalanceDest + amount
+#     """
+#     row = df.iloc[0]
+#     err_org = float(row["newbalanceOrig"]) - (float(row["oldbalanceOrg"]) - float(row["amount"]))
+#     err_dest = float(row["newbalanceDest"]) - (float(row["oldbalanceDest"]) + float(row["amount"]))
+#     return err_org, err_dest
 
 def score(df: pd.DataFrame) -> float:
     """Buoc 3 + 4: tien xu ly bang preprocess da luu, cham xac suat gian lan."""
@@ -118,7 +130,12 @@ def run_pipeline(df: pd.DataFrame, source: str, label=None):
     st.markdown("#### Quy trình xử lý")
 
     st.markdown("✅ **Bước 1 · Nhận giao dịch**")
-    st.dataframe(df[FEATURES], use_container_width=True)
+    display = df[FEATURES].copy()
+    display["step"] = display["step"].astype(int)
+    for col in MONEY:
+        display[col] = display[col].map(lambda v: f"{v:,.0f} VNĐ".replace(",", "."))
+
+    st.dataframe(display, use_container_width=True)
 
     ok, problems = validate(df)
     if not ok:
@@ -131,11 +148,11 @@ def run_pipeline(df: pd.DataFrame, source: str, label=None):
             "tự nó đã là một tín hiệu rủi ro."
         )
         return
-    st.markdown("✅ **Bước 2 · Kiểm tra cấu trúc:** đủ 7 cột, đúng kiểu dữ liệu")
+    st.markdown("✅ **Bước 2 · Kiểm tra cấu trúc:** đủ cột các tiêu chí, đúng kiểu dữ liệu")
 
     proba = score(df)
-    st.markdown("✅ **Bước 3 · Tiền xử lý:** đã qua bộ preprocess đã lưu (chỉ transform)")
-    st.markdown(f"✅ **Bước 4 · Chấm điểm:** xác suất gian lận = **{proba:.4f}**")
+    st.markdown("✅ **Bước 3 · Tiền xử lý:** transform thành công")
+    st.markdown(f"✅ **Bước 4 · Chấm điểm:** xác suất gian lận")
     st.progress(min(max(proba, 0.0), 1.0))
 
     pred = 1 if proba >= threshold else 0
@@ -153,6 +170,7 @@ def run_pipeline(df: pd.DataFrame, source: str, label=None):
     if verdict is not None:
         st.markdown(f"🔍 **Bước 6 · Đối chiếu nhãn thật:** isFraud = {label} → **{verdict}**")
 
+    
     st.session_state.log.append(
         {
             "Nguồn": source,
